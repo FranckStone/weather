@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="简洁的城市天气与一周预报" />
+    <title>天气 · 城市天气预报</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%A4%EF%B8%8F%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body data-tone="clear">
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">🌤️</span>
+          <div>
+            <h1>天气</h1>
+            <p id="today-text" class="muted"></p>
+          </div>
+        </div>
+        <time id="clock" class="topbar-clock"></time>
+        <span class="topbar-badge">实时天气</span>
+      </header>
+
+      <main>
+        <section class="search-panel" aria-label="城市查询">
+          <form id="search-form" class="search-form" autocomplete="off">
+            <label class="sr-only" for="city-input">城市名称</label>
+            <div class="search-field">
+              <span class="search-icon" aria-hidden="true">
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                >
+                  <circle cx="11" cy="11" r="6.5" />
+                  <path d="m16 16 4 4" />
+                </svg>
+              </span>
+              <input
+                id="city-input"
+                name="city"
+                type="search"
+                placeholder="输入城市名称，例如 杭州、London"
+                maxlength="80"
+                autofocus
+              />
+            </div>
+            <button id="search-button" type="submit">查询</button>
+            <button
+              type="button"
+              id="locate-button"
+              class="locate-button"
+              aria-label="使用当前位置查询天气"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" />
+                <circle cx="12" cy="10" r="2.5" />
+              </svg>
+              <span id="locate-label">定位</span>
+            </button>
+          </form>
+          <div class="quick-row">
+            <span class="quick-label">热门</span>
+            <div class="quick-cities" id="quick-cities" aria-label="热门城市">
+              <button type="button" data-city="北京">北京</button>
+              <button type="button" data-city="上海">上海</button>
+              <button type="button" data-city="广州">广州</button>
+              <button type="button" data-city="深圳">深圳</button>
+              <button type="button" data-city="杭州">杭州</button>
+              <button type="button" data-city="成都">成都</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="status" class="status-card" aria-live="polite"></section>
+        <section id="weather" class="weather" hidden></section>
+      </main>
+
+      <footer class="footer muted">
+        天气数据由
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>
+        提供 · 定位城市解析由
+        <a href="https://www.bigdatacloud.com/" target="_blank" rel="noreferrer">BigDataCloud</a>
+        提供
+      </footer>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
