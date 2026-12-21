@@ -1,9 +1,22 @@
 import type { Location, WeatherReport } from "../domain/weather.ts";
+import { toSimplified } from "../domain/traditional-chinese.ts";
 import { LocationNotFoundError, UpstreamError, ValidationError } from "./errors.ts";
 import type { Cache, Clock, WeatherProvider } from "./ports.ts";
 
 const MAX_CITY_LENGTH = 80;
 const CURRENT_LOCATION_NAME = "当前位置";
+
+// Prefer larger cities when the geocoder returns several places with the same name,
+// e.g. "大同" matches 山西大同 (prefecture city) and several smaller townships.
+function pickBestLocation(locations: Location[]): Location | undefined {
+  let best: Location | undefined;
+  for (const location of locations) {
+    if (best === undefined || (location.population ?? 0) > (best.population ?? 0)) {
+      best = location;
+    }
+  }
+  return best;
+}
 
 function parseCoordinate(
   raw: string | number,
@@ -54,8 +67,25 @@ export class WeatherService {
       throw new ValidationError("城市名称过长");
     }
 
-    const locations = await this.provider.searchLocations(city);
-    const location = locations[0];
+    // The Open-Meteo geocoder only matches simplified Chinese, so normalize
+    // traditional input such as "青島市" before searching.
+    const query = toSimplified(city);
+    let locations = await this.provider.searchLocations(query);
+    // A few upstream entries are only indexed under their traditional spelling
+    // (e.g. "臺中市"), so fall back to the original input when conversion misses.
+    if (locations.length === 0 && query !== city) {
+      locations = await this.provider.searchLocations(city);
+    }
+    let location = pickBestLocation(locations);
+    // Plain names like "大同" may only match small townships; when no result carries a
+    // population, retry with the "市" suffix so the prefecture-level city (山西大同) surfaces.
+    if (location?.population === undefined && !query.endsWith("市")) {
+      const cityLocations = await this.provider.searchLocations(`${query}市`);
+      const cityLocation = pickBestLocation(cityLocations);
+      if (cityLocation) {
+        location = pickBestLocation([...locations, ...cityLocations]);
+      }
+    }
     if (!location) {
       throw new LocationNotFoundError(city);
     }

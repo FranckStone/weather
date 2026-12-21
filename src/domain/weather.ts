@@ -3,9 +3,11 @@ export interface Location {
   name: string;
   country: string;
   admin1?: string;
+  admin2?: string;
   latitude: number;
   longitude: number;
   timezone: string;
+  population?: number;
 }
 
 export interface CurrentWeather {

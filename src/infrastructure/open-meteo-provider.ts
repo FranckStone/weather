@@ -7,6 +7,7 @@ import type {
   Location,
   WeatherReport,
 } from "../domain/weather.ts";
+import { toSimplified } from "../domain/traditional-chinese.ts";
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
@@ -77,15 +78,18 @@ export class OpenMeteoProvider implements WeatherProvider {
       const latitude = asNumber(record.latitude, Number.NaN);
       const longitude = asNumber(record.longitude, Number.NaN);
       if (!name || Number.isNaN(latitude) || Number.isNaN(longitude)) return [];
+      const admin2 = asString(record.admin2);
       return [
         {
           id: asNumber(record.id),
           name,
           country: asString(record.country),
           admin1: asString(record.admin1) || undefined,
+          ...(admin2 ? { admin2 } : {}),
           latitude,
           longitude,
           timezone: asString(record.timezone, "UTC"),
+          population: asNumber(record.population, Number.NaN) || undefined,
         } satisfies Location,
       ];
     });
@@ -106,9 +110,9 @@ export class OpenMeteoProvider implements WeatherProvider {
 
     return {
       id: 0,
-      name,
-      country: asString(payload.countryName),
-      admin1: asString(payload.principalSubdivision) || undefined,
+      name: toSimplified(name),
+      country: toSimplified(asString(payload.countryName)),
+      admin1: toSimplified(asString(payload.principalSubdivision)) || undefined,
       latitude,
       longitude,
       timezone: "UTC",

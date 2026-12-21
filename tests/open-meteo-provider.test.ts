@@ -36,6 +36,7 @@ test("searchLocations calls geocoding API and maps results", async () => {
             country: "中国",
             admin1: "浙江",
             timezone: "Asia/Shanghai",
+            population: 1800000,
           },
           { name: "", latitude: 0, longitude: 0 },
         ],
@@ -50,7 +51,7 @@ test("searchLocations calls geocoding API and maps results", async () => {
   assert.equal(url.searchParams.get("name"), "杭州");
   assert.equal(url.searchParams.get("language"), "zh");
   assert.equal(locations.length, 1);
-  assert.deepEqual(locations[0], { ...location, id: 1808926 });
+  assert.deepEqual(locations[0], { ...location, id: 1808926, population: 1800000 });
 });
 
 test("fetchReport parses current, 24-hour and 7-day forecast", async () => {
@@ -148,6 +149,24 @@ test("reverseGeocode calls reverse geocoding API and maps city in Chinese", asyn
     longitude: 120.1614,
     timezone: "UTC",
   });
+});
+
+test("reverseGeocode normalizes traditional Chinese names to simplified", async () => {
+  const provider = new OpenMeteoProvider({
+    fetch: async () =>
+      jsonResponse({
+        city: "青島市",
+        locality: "市南區",
+        principalSubdivision: "山東省",
+        countryName: "中華人民共和國",
+      }),
+  });
+
+  const location = await provider.reverseGeocode(36.0671, 120.3826);
+
+  assert.equal(location?.name, "青岛市");
+  assert.equal(location?.admin1, "山东省");
+  assert.equal(location?.country, "中华人民共和国");
 });
 
 test("reverseGeocode falls back to locality and returns null without a name", async () => {

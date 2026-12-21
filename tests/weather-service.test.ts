@@ -15,6 +15,7 @@ const hangzhou: Location = {
   latitude: 30.29365,
   longitude: 120.16142,
   timezone: "Asia/Shanghai",
+  population: 11_936_010,
 };
 
 function createReport(location: Location): WeatherReport {
@@ -100,6 +101,164 @@ test("WeatherService caches forecast reports by coordinates", async () => {
   assert.equal(second, first);
   assert.equal(reportCalls, 1);
   assert.equal(searchCalls, 2);
+});
+
+test("WeatherService picks the most populous match instead of the first one", async () => {
+  const heilongjiangDatong: Location = {
+    id: 2,
+    name: "大同",
+    country: "中国",
+    admin1: "黑龙江",
+    latitude: 46.03709,
+    longitude: 124.80603,
+    timezone: "Asia/Shanghai",
+  };
+  const shanxiDatong: Location = {
+    id: 3,
+    name: "大同市",
+    country: "中国",
+    admin1: "山西",
+    latitude: 40.09361,
+    longitude: 113.29139,
+    timezone: "Asia/Shanghai",
+    population: 1_850_000,
+  };
+  const service = new WeatherService({
+    provider: {
+      searchLocations: async () => [heilongjiangDatong, shanxiDatong],
+      reverseGeocode: async () => null,
+      fetchReport: async (location) => createReport(location),
+    },
+    cache: new MemoryCache(),
+    cacheTtlMs: 1000,
+  });
+
+  const report = await service.getWeatherByCity("大同");
+
+  assert.equal(report.location.admin1, "山西");
+});
+
+test("WeatherService retries with 市 suffix when plain name only matches small places", async () => {
+  const queries: string[] = [];
+  const township: Location = {
+    id: 2,
+    name: "大同",
+    country: "中国",
+    admin1: "黑龙江",
+    admin2: "大庆市",
+    latitude: 46.03709,
+    longitude: 124.80603,
+    timezone: "Asia/Shanghai",
+  };
+  const shanxiDatong: Location = {
+    id: 3,
+    name: "大同市",
+    country: "中国",
+    admin1: "山西",
+    latitude: 40.09361,
+    longitude: 113.29139,
+    timezone: "Asia/Shanghai",
+    population: 3_105_591,
+  };
+  const service = new WeatherService({
+    provider: {
+      searchLocations: async (query) => {
+        queries.push(query);
+        return query === "大同市" ? [shanxiDatong] : [township];
+      },
+      reverseGeocode: async () => null,
+      fetchReport: async (location) => createReport(location),
+    },
+    cache: new MemoryCache(),
+    cacheTtlMs: 1000,
+  });
+
+  const report = await service.getWeatherByCity("大同");
+
+  assert.equal(report.location.admin1, "山西");
+  assert.deepEqual(queries, ["大同", "大同市"]);
+});
+
+test("WeatherService converts traditional Chinese city names to simplified", async () => {
+  const queries: string[] = [];
+  const qingdao: Location = {
+    id: 4,
+    name: "青岛市",
+    country: "中国",
+    admin1: "山东",
+    latitude: 36.06488,
+    longitude: 120.38042,
+    timezone: "Asia/Shanghai",
+    population: 7_172_451,
+  };
+  const service = new WeatherService({
+    provider: {
+      searchLocations: async (query) => {
+        queries.push(query);
+        return query === "青岛市" ? [qingdao] : [];
+      },
+      reverseGeocode: async () => null,
+      fetchReport: async (location) => createReport(location),
+    },
+    cache: new MemoryCache(),
+    cacheTtlMs: 1000,
+  });
+
+  const report = await service.getWeatherByCity("青島市");
+
+  assert.equal(report.location.admin1, "山东");
+  assert.deepEqual(queries, ["青岛市"]);
+});
+
+test("WeatherService falls back to the original spelling when simplified has no match", async () => {
+  const queries: string[] = [];
+  const taichung: Location = {
+    id: 5,
+    name: "臺中市",
+    country: "台湾",
+    admin1: "臺灣省",
+    latitude: 24.14774,
+    longitude: 120.67362,
+    timezone: "Asia/Taipei",
+    population: 2_850_285,
+  };
+  const service = new WeatherService({
+    provider: {
+      searchLocations: async (query) => {
+        queries.push(query);
+        return query === "臺中市" ? [taichung] : [];
+      },
+      reverseGeocode: async () => null,
+      fetchReport: async (location) => createReport(location),
+    },
+    cache: new MemoryCache(),
+    cacheTtlMs: 1000,
+  });
+
+  const report = await service.getWeatherByCity("臺中市");
+
+  assert.equal(report.location.name, "臺中市");
+  assert.deepEqual(queries, ["台中市", "臺中市"]);
+});
+
+test("WeatherService does not retry when the plain name already matches a large city", async () => {
+  const queries: string[] = [];
+  const service = new WeatherService({
+    provider: {
+      searchLocations: async (query) => {
+        queries.push(query);
+        return [hangzhou];
+      },
+      reverseGeocode: async () => null,
+      fetchReport: async (location) => createReport(location),
+    },
+    cache: new MemoryCache(),
+    cacheTtlMs: 1000,
+  });
+
+  await service.getWeatherByCity("杭州");
+
+  assert.deepEqual(queries, ["杭州"]);
 });
 
 test("WeatherService reverse geocodes coordinates into a city", async () => {
