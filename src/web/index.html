@@ -22,7 +22,10 @@
           </div>
         </div>
         <time id="clock" class="topbar-clock"></time>
-        <span class="topbar-badge">实时天气</span>
+        <span class="topbar-badge">
+          <span class="live-dot" aria-hidden="true"></span>
+          实时天气
+        </span>
       </header>
 
       <main>
@@ -80,6 +83,7 @@
           <div class="quick-row">
             <span class="quick-label">热门</span>
             <div class="quick-cities" id="quick-cities" aria-label="热门城市">
+              <button type="button" data-city="大同">大同</button>
               <button type="button" data-city="北京">北京</button>
               <button type="button" data-city="上海">上海</button>
               <button type="button" data-city="广州">广州</button>
