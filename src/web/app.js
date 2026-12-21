@@ -11,6 +11,7 @@ const clockText = document.querySelector("#clock");
 
 const LAST_CITY_KEY = "weather:last-city";
 const DEFAULT_CITY = "北京";
+const AUTO_REFRESH_MS = 60_000;
 
 const CONDITIONS = [
   { codes: [0], label: "晴", icon: "☀️", tone: "clear" },
@@ -36,6 +37,8 @@ const ICONS = {
 
 let controller = null;
 let locateAttempt = 0;
+let currentSource = null;
+let silentRefreshing = false;
 
 function describe(code) {
   return (
@@ -248,13 +251,40 @@ async function requestWeather(url, { statusMessage, onSuccess }) {
     renderWeather(payload);
     onSuccess?.(payload);
   } catch (error) {
-    if (error?.name === "AbortError") return;
+    if (error?.name === "AbortError") {
+      if (currentSource?.url === url) currentSource = null;
+      return;
+    }
+    if (currentSource?.url === url) currentSource = null;
     document.body.dataset.tone = "cloudy";
     setStatus(error?.message || "网络异常，请稍后重试", true);
   } finally {
     if (controller === requestController) {
       setBusy(false);
     }
+  }
+}
+
+async function refreshCurrentWeather() {
+  if (!currentSource || silentRefreshing || document.hidden) return;
+  if (controller) {
+    controller.abort();
+    controller = null;
+    setBusy(false);
+  }
+  silentRefreshing = true;
+  const source = currentSource;
+  const requestController = new AbortController();
+  try {
+    const response = await fetch(source.url, { signal: requestController.signal });
+    if (!response.ok) return;
+    const payload = await response.json().catch(() => null);
+    if (!payload || !currentSource || currentSource !== source) return;
+    renderWeather(payload);
+  } catch {
+    // 静默刷新失败时保留当前展示，等待下一次刷新重试
+  } finally {
+    silentRefreshing = false;
   }
 }
 
@@ -266,6 +296,7 @@ async function loadWeather(rawCity) {
     return;
   }
 
+  currentSource = { url: `/api/weather?city=${encodeURIComponent(city)}` };
   await requestWeather(`/api/weather?city=${encodeURIComponent(city)}`, {
     statusMessage: "正在查询天气…",
     onSuccess: (payload) => {
@@ -280,6 +311,7 @@ async function loadWeatherByCoordinates(latitude, longitude) {
     lat: latitude.toFixed(4),
     lon: longitude.toFixed(4),
   });
+  currentSource = { url: `/api/weather?${params}` };
   await requestWeather(`/api/weather?${params}`, {
     statusMessage: "正在获取当前位置天气…",
     onSuccess: (payload) => {
@@ -375,6 +407,10 @@ function connectLiveReload() {
 formatToday();
 updateClock();
 setInterval(updateClock, 1000);
+setInterval(refreshCurrentWeather, AUTO_REFRESH_MS);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshCurrentWeather();
+});
 connectLiveReload();
 const fallbackCity = localStorage.getItem(LAST_CITY_KEY) || DEFAULT_CITY;
 input.value = fallbackCity;
